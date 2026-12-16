@@ -166,8 +166,9 @@ too.
   such run. Keep confidential words out of narration.
 
 Still up to you:
-- A public web name that points at a private address is not caught. On a cloud server,
-  require the provider's token-protected metadata service (on AWS, IMDSv2), and keep
+- A name is looked up before it is opened, and one that leads to a private address is
+  refused, but a name that changes its answer a moment later, or a private address framed
+  inside a public page, is not caught. On a cloud server, require the provider's token-protected metadata service (on AWS, IMDSv2), and keep
   secrets out of the server's start-up data.
 - Give the bot demo accounts with demo data only: whatever is on screen ends up in the
   video and in Slack.
