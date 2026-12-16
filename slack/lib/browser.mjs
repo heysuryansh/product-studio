@@ -6,6 +6,8 @@
 // and styles.mjs then record the same browser with --port.
 import { rmSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isIP } from "node:net";
+import { lookup } from "node:dns/promises";
 import { launch, connect, sleep } from "../../product-demo/scripts/lib/cdp.mjs";
 
 const SIZE = { width: 1480, height: 1000 };
@@ -31,7 +33,7 @@ export function webAddress(url) {
 // Addresses only the server itself can reach: its own machine, the private network, and
 // the cloud provider's metadata service (which can hold the server's own credentials).
 const PRIVATE_V4 = [
-  [0, 8], [10, 8], [100.64, 10], [127, 8], [169.254, 16], [172.16, 12], [192.168, 16],
+  ["0", 8], ["10", 8], ["100.64", 10], ["127", 8], ["169.254", 16], ["172.16", 12], ["192.0.0", 24], ["192.168", 16], ["168.63.129.16", 32], ["240", 4],
 ].map(([net, bits]) => [String(net).split(".").map(Number).concat([0, 0, 0]).slice(0, 4), bits]);
 function privateV4(host) {
   const m = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
@@ -43,16 +45,28 @@ function privateV4(host) {
     return ip >= base && ip < base + size;
   });
 }
+// An IPv6 address as its eight numbers; null when it is not one.
+function groupsOf(h) {
+  const v6 = h.split("%")[0].replace(/(\d+)\.(\d+)\.(\d+)\.(\d+)$/, (_, a, b, c, d) => `${(a * 256 + +b).toString(16)}:${(c * 256 + +d).toString(16)}`);
+  if (isIP(v6) !== 6) return null;
+  const [head, tail] = v6.split("::").map((s) => (s ? s.split(":") : []));
+  const all = tail ? [...head, ...Array(8 - head.length - tail.length).fill("0"), ...tail] : head;
+  return all.map((g) => parseInt(g, 16));
+}
 export function privateHost(hostname) {
-  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  // A name may end in a dot ("localhost." is localhost).
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
   if (h === "localhost" || /\.(localhost|internal|local|lan|home|corp)$/.test(h) || !h.includes(".") && !h.includes(":")) return true;
   if (privateV4(h)) return true;
   if (h.includes(":")) {
-    // An IPv4 address written as IPv6 (the URL parser turns ::ffff:127.0.0.1 into ::ffff:7f00:1).
-    const dotted = h.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)?.[1];
-    const hex = h.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-    const v4 = dotted || (hex && [parseInt(hex[1], 16) >> 8, parseInt(hex[1], 16) & 255, parseInt(hex[2], 16) >> 8, parseInt(hex[2], 16) & 255].join("."));
-    return h === "::" || h === "::1" || /^f[cd]|^fe[89ab]/.test(h) || (v4 ? privateV4(v4) : false);
+    const g = groupsOf(h);
+    if (!g) return true;
+    if ((g[0] & 0xfe00) === 0xfc00 || (g[0] & 0xff80) === 0xfe80) return true; // the private network, this link
+    // An IPv4 address carried inside an IPv6 one: ::1.2.3.4, ::ffff:1.2.3.4, 64:ff9b::1.2.3.4, 2002:0102:0304::.
+    const v4 = (hi, lo) => privateV4([hi >> 8, hi & 255, lo >> 8, lo & 255].join("."));
+    if (g.slice(0, 4).every((n) => n === 0)) return v4(g[6], g[7]);
+    if (g[0] === 0x64 && g[1] === 0xff9b) return v4(g[6], g[7]);
+    if (g[0] === 0x2002) return v4(g[1], g[2]);
   }
   return false;
 }
@@ -65,8 +79,24 @@ export function mayOpen(url, apps = {}) {
   const href = webAddress(url);
   if (!href) return false;
   const u = new URL(href);
-  if (!privateHost(u.hostname)) return true;
-  return Object.values(apps).some((a) => webAddress(a.url) && new URL(a.url).origin === u.origin);
+  return !privateHost(u.hostname) || listed(u, apps);
+}
+const listed = (u, apps) => Object.values(apps).some((a) => webAddress(a.url) && new URL(a.url).origin === u.origin);
+
+/**
+ * mayOpen, and the name does not lead somewhere private either: a public name can point at
+ * the server's own address. A name that cannot be looked up is left to the browser to fail on.
+ */
+export async function mayReach(url, apps = {}, find = lookup) {
+  if (!mayOpen(url, apps)) return false;
+  const u = new URL(url);
+  const host = u.hostname.replace(/^\[|\]$/g, "");
+  if (isIP(host) || listed(u, apps)) return true;
+  try {
+    return !(await find(host, { all: true })).some((a) => privateHost(a.address));
+  } catch {
+    return true;
+  }
 }
 
 /** A cookie for the app's own site or a parent domain of it, never a third party's. */
@@ -116,7 +146,7 @@ const REFUSED = "only public web pages and the apps an admin set up can be opene
 // A page can still send the browser somewhere private (a link, a redirect): leave it.
 async function stayPublic(cdp, apps) {
   const here = await cdp.evaluate("location.href");
-  if (here !== "about:blank" && !mayOpen(here, apps)) {
+  if (here !== "about:blank" && !(await mayReach(here, apps))) {
     await cdp.send("Page.navigate", { url: "about:blank" });
     throw new Error(`the page went to an address the bot does not open (${new URL(here).host}); ${REFUSED}`);
   }
@@ -125,7 +155,7 @@ async function stayPublic(cdp, apps) {
 /** Opens (or reuses) the thread's browser and shows url. sessionFile is optional. */
 export async function openApp({ port, jobDir, url, sessionFile, apps = {} }) {
   const href = webAddress(url);
-  if (!href || !mayOpen(href, apps)) throw new Error(REFUSED);
+  if (!href || !(await mayReach(href, apps))) throw new Error(REFUSED);
   const fresh = !(await isOpen(port));
   if (fresh) await launch({ port, profile: join(jobDir, "profile"), headless: true, detached: true, size: SIZE });
   const cdp = await connect(port);
@@ -235,7 +265,7 @@ export async function act({ port, step, apps = {} }) {
     };
     if (step.do === "goto") {
       const href = webAddress(step.url);
-      if (!href || !mayOpen(href, apps)) throw new Error(REFUSED);
+      if (!href || !(await mayReach(href, apps))) throw new Error(REFUSED);
       await goto(cdp, href);
     } else if (step.do === "back") {
       await cdp.evaluate("history.back()");
