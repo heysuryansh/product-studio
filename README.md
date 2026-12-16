@@ -76,7 +76,7 @@ https://github.com/user-attachments/assets/5989fc2c-57e2-42cb-b35f-73fa69794d5e
 **Never used a coding agent?** Install one (Claude Code, Codex, Cursor and Gemini CLI all
 work), open it in any empty folder, and paste this, with your own workflow and address:
 
-> Clone https://github.com/suryansh-raven-dev/product-studio and follow its AGENTS.md.
+> Clone https://github.com/heysuryansh/product-studio and follow its AGENTS.md.
 > Make a vertical demo, for Reels, of how to create a task at https://my-product.example.
 
 The agent fetches the skill, tells you if anything is missing on your computer and how to
@@ -86,7 +86,7 @@ login, it opens a browser window and you sign in there yourself.
 **Claude Code**
 
 ```
-/plugin marketplace add suryansh-raven-dev/product-studio
+/plugin marketplace add heysuryansh/product-studio
 ```
 
 ```
@@ -96,7 +96,7 @@ login, it opens a browser window and you sign in there yourself.
 **Any other agent** (Codex, Cursor, Gemini CLI, Copilot, Windsurf and the like)
 
 ```bash
-git clone https://github.com/suryansh-raven-dev/product-studio
+git clone https://github.com/heysuryansh/product-studio
 ```
 
 Open the cloned folder in your agent and ask for a demo. The agent reads
