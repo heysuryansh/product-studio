@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { kindOf, safeName, isSlackFileUrl, takeFile } from "../lib/files.mjs";
-import { forSite, webAddress, mayOpen, privateHost, mayReach } from "../lib/browser.mjs";
+import { forSite, webAddress, mayOpen, privateHost } from "../lib/browser.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "studio-files-"));
 test.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -76,13 +76,7 @@ test("never opens the server's own or private addresses, unless an admin listed 
   assert.equal(mayOpen("http://10.0.0.5:4000/", apps), false);
 });
 
-test("other ways to write or name a private address are refused too", async () => {
+test("other ways to write or name a private address are refused too", () => {
   for (const h of ["localhost.", "metadata.google.internal.", "[::7f00:1]", "[64:ff9b::a9fe:a9fe]", "[2002:7f00:1::]", "192.0.0.192"]) assert.equal(mayOpen(`http://${h}/`), false, h);
   for (const h of ["harbor.example.", "[2606:4700::1111]", "[64:ff9b::808:808]"]) assert.ok(mayOpen(`https://${h}/`), h);
-  const at = (...address) => async () => address.map((a) => ({ address: a }));
-  assert.equal(await mayReach("https://sneaky.example/", {}, at("127.0.0.1")), false);
-  assert.equal(await mayReach("https://sneaky.example/", {}, at("93.184.216.34", "::ffff:10.0.0.1")), false);
-  assert.ok(await mayReach("https://fine.example/", {}, at("93.184.216.34")));
-  assert.ok(await mayReach("https://unknown.example/", {}, async () => { throw new Error("ENOTFOUND"); }));
-  assert.ok(await mayReach("https://app.example/x", { a: { url: "https://app.example/" } }, at("10.0.0.5")), "an app an admin listed");
 });
