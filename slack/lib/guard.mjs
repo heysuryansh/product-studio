@@ -63,20 +63,6 @@ export function addressesIn(value, out = []) {
   return out;
 }
 
-/** The shot list a command names, read from the thread's folder, or null. */
-function shotListIn(job, command) {
-  const list = (words(String(command || "")) || []).find((a) => a.endsWith(".json"));
-  if (!list || !inside(job, resolve(job, list))) return null;
-  try {
-    return JSON.parse(readFileSync(resolve(job, list), "utf8"));
-  } catch {
-    return null;
-  }
-}
-
-/** The web addresses a Bash call would open through its shot list. */
-export const opens = (jobDir, name, input = {}) => (name === "Bash" ? addressesIn(shotListIn(resolve(jobDir), input.command)) : []);
-
 export function makeGuard({ jobDir, repoDir, port, mayOpen = () => true, toolPrefix = "mcp__studio__" }) {
   const job = resolve(jobDir);
   const repo = resolve(repoDir);

@@ -5,16 +5,16 @@ import { query, createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk"
 import { z } from "zod";
 import { existsSync, statSync, mkdirSync } from "node:fs";
 import { join, resolve, extname, basename } from "node:path";
-import { makeGuard, inside, opens, BUILT_IN_TOOLS } from "./guard.mjs";
+import { makeGuard, inside, BUILT_IN_TOOLS } from "./guard.mjs";
 import { systemPrompt } from "./prompt.mjs";
-import { openApp, look, act, mayOpen, mayReach } from "./browser.mjs";
+import { openApp, look, act, mayOpen } from "./browser.mjs";
 
 const POSTABLE = new Set([".mp4", ".gif", ".jpg", ".jpeg", ".png", ".webp", ".md", ".html", ".pdf", ".zip"]);
 const ok = (text) => ({ content: [{ type: "text", text }] });
 const fail = (text) => ({ content: [{ type: "text", text }], isError: true });
 const brief = (page) => JSON.stringify(page);
 
-function studioTools({ thread, apps, dataDir, slack, posted }) {
+function studioTools({ thread, apps, dataDir, gateway, slack, posted }) {
   const job = thread.jobDir;
   return createSdkMcpServer({
     name: "studio",
@@ -33,6 +33,7 @@ function studioTools({ thread, apps, dataDir, slack, posted }) {
               jobDir: job,
               url: url || a?.url,
               sessionFile: a?.session ? resolve(dataDir, a.session) : null,
+              gateway,
               apps,
             });
             return ok(`Recording browser open on port ${thread.port}.\n${brief(page)}`);
@@ -109,13 +110,6 @@ export function agentEnv({ apiKey, jobDir }) {
  */
 export async function runTurn({ prompt, thread, apiKey, apps, cfg, slack, say, abort }) {
   const check = makeGuard({ jobDir: thread.jobDir, repoDir: cfg.repoDir, port: thread.port, mayOpen: (u) => mayOpen(u, apps) });
-  // The guard judges an address by how it is written; here its name is looked up as well.
-  const vet = async (name, input) => {
-    const why = check(name, input);
-    if (why) return why;
-    for (const u of opens(thread.jobDir, name, input)) if (!(await mayReach(u, apps))) return `the shot list opens ${u}, which leads to a private address`;
-    return null;
-  };
   let sessionId = thread.sessionId;
   const posted = [];
   let result = null;
@@ -130,10 +124,10 @@ export async function runTurn({ prompt, thread, apiKey, apps, cfg, slack, say, a
       env: agentEnv({ apiKey, jobDir: thread.jobDir }),
       settingSources: [],
       tools: BUILT_IN_TOOLS,
-      mcpServers: { studio: studioTools({ thread, apps, dataDir: cfg.dataDir, slack, posted }) },
+      mcpServers: { studio: studioTools({ thread, apps, dataDir: cfg.dataDir, gateway: cfg.gateway, slack, posted }) },
       permissionMode: "default",
       canUseTool: async (name, input) => {
-        const why = await vet(name, input);
+        const why = check(name, input);
         return why ? { behavior: "deny", message: why } : { behavior: "allow", updatedInput: input };
       },
       hooks: {
@@ -141,7 +135,7 @@ export async function runTurn({ prompt, thread, apiKey, apps, cfg, slack, say, a
           {
             hooks: [
               async (input) => {
-                const why = await vet(input.tool_name, input.tool_input || {});
+                const why = check(input.tool_name, input.tool_input || {});
                 return why ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: why } } : {};
               },
             ],

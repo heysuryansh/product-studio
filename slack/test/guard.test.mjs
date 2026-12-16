@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { join, resolve } from "node:path";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { makeGuard, words, addressesIn, opens } from "../lib/guard.mjs";
+import { makeGuard, words, addressesIn } from "../lib/guard.mjs";
 import { mayOpen } from "../lib/browser.mjs";
 
 const repo = resolve(import.meta.dirname, "..", "..");
@@ -128,15 +128,4 @@ test("ffmpeg may not take filters, commands or playlists from a file", () => {
     "ffmpeg -y -i ./a.mp4 -preset medium -crf 20 -pix_fmt yuv420p ./b.mp4",
     "ffprobe -v error -show_entries format=duration ./a.mp4",
   ]) assert.equal(check("Bash", { command }), null, command);
-});
-
-test("lists the addresses a command's shot list opens", () => {
-  const dir = mkdtempSync(join(tmpdir(), "studio-opens-"));
-  try {
-    writeFileSync(join(dir, "s.json"), JSON.stringify({ url: "https://a.test/", steps: [{ url: "https://b.test/x" }] }));
-    assert.deepEqual(opens(dir, "Bash", { command: `node "${make}" ./s.json` }), ["https://a.test/", "https://b.test/x"]);
-    assert.deepEqual(opens(dir, "Read", { file_path: "./s.json" }), []);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
 });

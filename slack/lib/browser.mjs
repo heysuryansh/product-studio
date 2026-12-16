@@ -7,7 +7,6 @@
 import { rmSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isIP } from "node:net";
-import { lookup } from "node:dns/promises";
 import { launch, connect, sleep } from "../../product-demo/scripts/lib/cdp.mjs";
 
 const SIZE = { width: 1480, height: 1000 };
@@ -73,30 +72,15 @@ export function privateHost(hostname) {
 
 /**
  * Whether the agent may open url: a public web page, or any page of an app an admin set
- * up (an admin may list an app on a private network on purpose).
+ * up (an admin may list an app on a private network on purpose). This judges the address as
+ * it is written; gateway.mjs judges where it leads, for everything the page loads.
  */
 export function mayOpen(url, apps = {}) {
   const href = webAddress(url);
   if (!href) return false;
   const u = new URL(href);
-  return !privateHost(u.hostname) || listed(u, apps);
-}
-const listed = (u, apps) => Object.values(apps).some((a) => webAddress(a.url) && new URL(a.url).origin === u.origin);
-
-/**
- * mayOpen, and the name does not lead somewhere private either: a public name can point at
- * the server's own address. A name that cannot be looked up is left to the browser to fail on.
- */
-export async function mayReach(url, apps = {}, find = lookup) {
-  if (!mayOpen(url, apps)) return false;
-  const u = new URL(url);
-  const host = u.hostname.replace(/^\[|\]$/g, "");
-  if (isIP(host) || listed(u, apps)) return true;
-  try {
-    return !(await find(host, { all: true })).some((a) => privateHost(a.address));
-  } catch {
-    return true;
-  }
+  if (!privateHost(u.hostname)) return true;
+  return Object.values(apps).some((a) => webAddress(a.url) && new URL(a.url).origin === u.origin);
 }
 
 /** A cookie for the app's own site or a parent domain of it, never a third party's. */
@@ -146,18 +130,19 @@ const REFUSED = "only public web pages and the apps an admin set up can be opene
 // A page can still send the browser somewhere private (a link, a redirect): leave it.
 async function stayPublic(cdp, apps) {
   const here = await cdp.evaluate("location.href");
-  if (here !== "about:blank" && !(await mayReach(here, apps))) {
+  if (here !== "about:blank" && !mayOpen(here, apps)) {
     await cdp.send("Page.navigate", { url: "about:blank" });
     throw new Error(`the page went to an address the bot does not open (${new URL(here).host}); ${REFUSED}`);
   }
 }
 
-/** Opens (or reuses) the thread's browser and shows url. sessionFile is optional. */
-export async function openApp({ port, jobDir, url, sessionFile, apps = {} }) {
+/** Opens (or reuses) the thread's browser, behind the gateway, and shows url. sessionFile is optional. */
+export async function openApp({ port, jobDir, url, sessionFile, gateway, apps = {} }) {
+  if (!gateway) throw new Error("the recording browser needs the gateway");
   const href = webAddress(url);
-  if (!href || !(await mayReach(href, apps))) throw new Error(REFUSED);
+  if (!href || !mayOpen(href, apps)) throw new Error(REFUSED);
   const fresh = !(await isOpen(port));
-  if (fresh) await launch({ port, profile: join(jobDir, "profile"), headless: true, detached: true, size: SIZE });
+  if (fresh) await launch({ port, profile: join(jobDir, "profile"), headless: true, detached: true, size: SIZE, proxy: gateway });
   const cdp = await connect(port);
   try {
     if (fresh && sessionFile) {
@@ -265,7 +250,7 @@ export async function act({ port, step, apps = {} }) {
     };
     if (step.do === "goto") {
       const href = webAddress(step.url);
-      if (!href || !(await mayReach(href, apps))) throw new Error(REFUSED);
+      if (!href || !mayOpen(href, apps)) throw new Error(REFUSED);
       await goto(cdp, href);
     } else if (step.do === "back") {
       await cdp.evaluate("history.back()");
