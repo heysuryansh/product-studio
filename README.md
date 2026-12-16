@@ -1,5 +1,7 @@
 # Product Studio
 
+![Product Studio: describe it, get the demo](examples/social-preview.png)
+
 Describe a workflow in your product, and get back a finished demo: a narrated video, a
 help article, a slide deck, a GIF and a thumbnail, all from one recording of the real
 product. No video editor, no screen recorder, no voice actor.
