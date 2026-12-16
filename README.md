@@ -1,6 +1,6 @@
 # Product Studio
 
-![Product Studio: describe it, get the demo](examples/social-preview.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="examples/social-preview-dark.png"><img src="examples/social-preview.png" alt="Product Studio: describe it, get the demo"></picture>
 
 Describe a workflow in your product, and get back a finished demo: a narrated video, a
 help article, a slide deck, a GIF and a thumbnail, all from one recording of the real
