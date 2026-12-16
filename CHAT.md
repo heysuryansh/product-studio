@@ -23,7 +23,7 @@ recording's own sound, or a voice recording the user drops, can play under it.
 ## Steps
 
 1. **Get the engine.** Try in this order, and stop at the first that works:
-   - Download `https://raw.githubusercontent.com/suryansh-raven-dev/product-studio/main/chat/chat_video.py`
+   - Download `https://raw.githubusercontent.com/heysuryansh/product-studio/main/chat/chat_video.py`
      into your sandbox.
    - If your sandbox has no internet but you can read web pages, read that address and
      save its text, unchanged, as `chat_video.py`.
