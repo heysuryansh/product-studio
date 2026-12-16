@@ -73,6 +73,16 @@ https://github.com/user-attachments/assets/8ca98a66-b64c-4792-bb4a-db0295967c7f
 
 https://github.com/user-attachments/assets/5989fc2c-57e2-42cb-b35f-73fa69794d5e
 
+## Design decisions
+
+- **Record the real product.** Every output comes from one recording of the product itself, so the demo cannot drift from what people will see.
+- **Choose captions by eye.** A caption style is never described in words. It is drawn over your own screen, and you pick from what you see.
+- **The check can say no.** A clip that fails the quality check is not delivered. The failed line says what is missing.
+- **You sign in, the agent never does.** The agent never types a password, and the recording browser forgets its sign-in.
+- **One recording, many outputs.** The video, help article, slide deck, GIF and thumbnail share one source, so they agree with each other.
+
+How these become a product with a face: [the Studio case study](https://heysuryansh.github.io/studio/#/play/Main).
+
 ## Start in two minutes
 
 **Never used a coding agent?** Install one (Claude Code, Codex, Cursor and Gemini CLI all
