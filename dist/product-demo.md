@@ -2175,7 +2175,7 @@ import { parseArgs } from "./lib/cdp.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const die = (m, c = 1) => { console.error(m); process.exit(c); };
-const AGENT = "product-studio/1.7 (free media search; https://github.com/suryansh-raven-dev/product-studio)";
+const AGENT = "product-studio/1.7 (free media search; https://github.com/heysuryansh/product-studio)";
 const KINDS = ["image", "video", "music"];
 // Licences that allow a public, edited video. "free" keeps only those with no conditions.
 const OPEN = { any: ["cc0", "pdm", "by", "by-sa"], free: ["cc0", "pdm"] };
@@ -2323,7 +2323,7 @@ await Promise.all(items.map(async (c, i) => {
 }));
 writeFileSync(join(dir, "candidates.json"), JSON.stringify({ query, kind, slug: slug(query), items }, null, 2));
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
-writeFileSync(join(dir, "picks.html"), `<!doctype html><meta charset="utf-8"><title>Picks for ${esc(query)}</title><style>body{font:15px system-ui;margin:24px;background:#111;color:#eee}div{display:inline-block;width:300px;margin:0 16px 24px 0;vertical-align:top}img{width:300px;height:200px;object-fit:cover;border-radius:8px;background:#333}a{color:#9cf}audio{width:300px}b{font-size:20px}</style><h1>${esc(query)} (${kind})</h1>` + items.map((c, i) => `<div>${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ""}${kind === "music" && /^https:\/\//.test(c.url) ? `<audio controls preload="none" src="${esc(c.url)}"></audio>` : ""}<p><b>${i + 1}.</b> ${esc(c.title)}<br>${esc(c.author)} · ${esc(LICENCE_NAME[c.licence])}<br><a href="${esc(c.page)}">source page</a></p></div>`).join(""));
+writeFileSync(join(dir, "picks.html"), `<!doctype html><meta charset="utf-8"><title>Picks for ${esc(query)}</title><style>body{font:15px system-ui;margin:24px;background:#111;color:#eee}div{display:inline-block;width:300px;margin:0 16px 24px 0;vertical-align:top}img{width:300px;height:200px;object-fit:cover;border-radius:8px;background:#333}a{color:#9cf}audio{width:300px}b{font-size:20px}</style><h1>${esc(query)} (${kind})</h1>` + items.map((c, i) => `<div>${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ""}${kind === "music" && /^https:\/\//.test(c.url) ? `<audio controls preload="none" src="${esc(c.url)}"></audio>` : ""}<p><b>${i + 1}.</b> ${esc(c.title)}<br>${esc(c.author)} · ${esc(LICENCE_NAME[c.licence])}<br>${/^https?:\/\//i.test(c.page) ? `<a href="${esc(c.page)}">source page</a>` : "no source page"}</p></div>`).join(""));
 console.log(`${items.length} reusable ${kind === "music" ? "tracks" : kind + "s"} for "${query}". Nothing is taken yet.\n`);
 items.forEach((c, i) => console.log(`${String(i + 1).padStart(2)}. ${c.title}\n    by ${c.author} · ${LICENCE_NAME[c.licence]} · ${c.library}${c.width ? ` · ${c.width} x ${c.height}` : ""}${c.seconds ? ` · ${Math.round(c.seconds)}s` : ""}\n    ${c.page}${c.thumb ? `\n    preview: ${join(dir, c.thumb)}` : ""}`));
 console.log(`\nAll previews on one page: ${join(dir, "picks.html")}\nTo take some: node find.mjs --take "${dir}" --pick 1,3 --out <media folder>`);
@@ -5359,6 +5359,8 @@ if (!specPath || (!args.port && !args.headless)) {
   process.exit(2);
 }
 const spec = localize(JSON.parse(readFileSync(specPath, "utf8")), args.lang);
+// The name becomes a folder: the same rule as make.mjs, so it cannot point elsewhere.
+if (!/^[a-z0-9][a-z0-9-]*$/.test(spec.name || "")) throw new Error('The shot list needs a "name" in lowercase-with-dashes.');
 const work = resolve(args.work || join(tmpdir(), "product-demo", spec.name));
 const viewport = viewportFor(args.shape || spec.shape || "wide", spec);
 mkdirSync(join(work, "frames"), { recursive: true });
@@ -6111,7 +6113,7 @@ main()
     "licence": "cc0",
     "licenceName": "CC0 (no conditions)",
     "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "page": "https://github.com/suryansh-raven-dev/product-studio",
+    "page": "https://github.com/heysuryansh/product-studio",
     "shareAlike": false
   }
 }
