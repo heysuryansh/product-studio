@@ -31,9 +31,16 @@ of real data.
 
 Installed copies update only when the version changes, so every release:
 
-1. Raise `version` in `.claude-plugin/marketplace.json` and add its notes to
+1. When the release changes how clips are drawn or recorded, start the full set of test videos
+   (pull requests make only four):
+
+   ```bash
+   gh workflow run product-demo --ref <branch>
+   ```
+
+2. Raise `version` in `.claude-plugin/marketplace.json` and add its notes to
    `CHANGELOG.md`, in the same commit as the change.
-2. Once the Windows and Linux tests pass, publish a GitHub release tagged `v<version>`
+3. Once the Windows and Linux tests pass, publish a GitHub release tagged `v<version>`
    with `dist/product-demo.md` attached. People watching releases are notified, and
    anyone with auto-update on gets it the next time Claude Code starts.
 
@@ -45,5 +52,5 @@ Installed copies update only when the version changes, so every release:
 - Scripts are run, not read: give each a usage line and clear error messages.
 - Give it a self-test that needs no account, and a workflow in `.github/workflows/` that
   runs it on every system the skill claims to support.
-- Add it to `.claude-plugin/marketplace.json` and to the table in the README.
+- Add it to `.claude-plugin/marketplace.json` and to the README.
 - No company, client or personal names anywhere in a skill.
